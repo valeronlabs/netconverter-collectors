@@ -14,9 +14,9 @@
     },
     "fmc": {
       "entry": "cisco/fmc/fmc_collect_data.py",
-      "sha256": "d92bda145b26536c5f48b77f3eee3d0225ad7a5e7e638b8dd87d3398051e04d0",
+      "sha256": "5e7fb3fdfe786b72466ca852a5570355be2c41957a687279632993bce1cc8fbd",
       "status": "ready",
-      "version": "2.3.5"
+      "version": "2.4.0"
     },
     "fortinet": {
       "entry": "fortinet/fortimanager/fortimanager_collect.py",
@@ -31,6 +31,6 @@
       "version": "1.8.0"
     }
   },
-  "generated_at": "2026-11-25T17:22:39Z",
+  "generated_at": "2026-12-03T22:42:12Z",
   "schema": 1
 }

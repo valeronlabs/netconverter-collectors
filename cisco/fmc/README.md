@@ -186,3 +186,15 @@ clients; this adapter is not yet a live-validated release.
 ## License
 
 MIT — ValeronLabs LLC / NetConverter
+
+
+### VPN and network capture (2.4.0)
+
+Full collection includes `policies-vpn-s2s.json`, `policies-vpn-ra.json` and
+`vpn-details/<family>/<id>.json`. Each detail bundle separates native `policy`,
+`listed_policy` and `children` records from `collection_evidence` and
+`unresolved_detail_sections`. Quick mode omits VPN. Empty or failed endpoints must
+be assessed with their evidence; IKE object catalogs do not establish tunnel capture.
+Older archives need recollection for missing topology, subinterface and EtherChannel
+records. New reads follow the [Cisco FMC 7.3 REST API reference](https://www.cisco.com/c/en/us/td/docs/security/firepower/730/api/REST/secure_firewall_management_center_rest_api_quick_start_guide_730/Objects_In_The_REST_API.html).
+No live FMC verification or VPN target-equivalence claim is made for this release.

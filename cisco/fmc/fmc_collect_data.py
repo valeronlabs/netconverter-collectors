@@ -17,7 +17,7 @@ License: MIT
 
 from __future__ import annotations
 
-__version__ = "2.3.5"
+__version__ = "2.4.0"
 
 import argparse
 import base64
@@ -37,6 +37,7 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 _HERE = Path(__file__).resolve().parent
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
+from vpn_capture import collect_vpn
 from safe_stdio import configure_stdio, safe_print  # noqa: E402
 
 configure_stdio()
@@ -1221,6 +1222,8 @@ def collect_device_details(
         extra_iface_paths = (
             f"/devices/devicerecords/{did}/logicalinterfaces",
             f"/devices/devicerecords/{did}/bridgegroupinterfaces",
+            f"/devices/devicerecords/{did}/subinterfaces",
+            f"/devices/devicerecords/{did}/etherchannelinterfaces",
         )
         ifaces: list[dict] = []
         routes: list[dict] = []
@@ -1485,6 +1488,8 @@ def collect(
             snap["counts"]["sgt_rule_references"] = len(references)
             log(f"  SGT from access rules: {len(catalog)} tag(s), {len(references)} reference(s)")
 
+    if not quick:
+        collect_vpn(client, run, snap, log)
     _save_evidence(client, run, snap)
     return snap
 

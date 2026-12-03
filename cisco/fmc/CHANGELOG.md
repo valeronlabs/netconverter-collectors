@@ -4,6 +4,23 @@ All notable changes to the FMC collector and its HTML builder. Collect and HTML
 share one `__version__`. Versions are independent of other collectors and of
 the NetConverter.local appliance.
 
+## [2.4.0] — 2026-12-03
+
+- Full collection now reads native site-to-site and remote-access VPN topology lists,
+  individual topology records, S2S endpoints/IKE/IPsec/advanced settings, and RA
+  connection profiles. Referenced RA address-assignment/IPsec advanced records are
+  read only when the policy supplies their IDs. Native records and endpoint evidence
+  are separate; failed/partial or unavailable details remain explicit.
+- Added subinterface and EtherChannel interface reads alongside existing IPv4/IPv6
+  static routes. Older captures need recollection to supply previously omitted data.
+- Managed-device HTML resolves native device/HA policy assignments by identity,
+  includes all captured assigned access/NAT rows, and shows source/destination SGTs.
+  Duplicate device names no longer overwrite device pages. VPN catalog objects alone
+  are not presented as proof of captured tunnels.
+- Validation: synthetic successful, partial, failed and unsafe-ID cases; no live FMC
+  version tested for these new endpoints. This does not prove tunnel state, secret
+  availability, target VPN conversion, or complete coverage of every FMC subsystem.
+
 ## Unreleased — capture readiness integration
 
 - Add explicit selected-domain/device supplementary evidence collection using

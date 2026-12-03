@@ -15,7 +15,7 @@ License: MIT
 
 from __future__ import annotations
 
-__version__ = "2.3.5"
+__version__ = "2.4.0"
 
 import argparse
 import hashlib
@@ -537,6 +537,8 @@ OBJECT_SPECS: list[dict[str, Any]] = [
 ]
 
 
+from device_html import identity, device_slug, policy_refs, policy_sections
+
 def _policy_name(obj: Any) -> str:
     if isinstance(obj, dict):
         return str(obj.get("name") or "")
@@ -568,7 +570,7 @@ def enrich_snapshot(run: Path, snap: dict) -> dict:
                 continue
             dev = bundle.get("device") or {}
             dname = dev.get("name") or fp.stem.split("__")[0]
-            details[dname] = bundle
+            details.setdefault(identity(dev.get("id")), []).append(bundle)
             if not snap.get("interfaces"):
                 snap.setdefault("interfaces", []).extend(bundle.get("interfaces_flat") or [])
             if not snap.get("routes"):
@@ -579,17 +581,21 @@ def enrich_snapshot(run: Path, snap: dict) -> dict:
     if isinstance(raw_devices, list):
         for d in raw_devices:
             if isinstance(d, dict) and d.get("name"):
-                raw_by_name[d["name"]] = d
+                raw_by_name.setdefault(identity(d.get("id")), []).append(d)
 
+    assignments = load_json(run / "policy-assignments.json") or []
+    evidence = load_json(run / "collection-evidence.json") or snap.get("collection_evidence") or {}
     devices_out = []
     for d in snap.get("devices") or []:
         if not isinstance(d, dict):
             continue
         name = d.get("name", "")
-        raw = raw_by_name.get(name, {})
-        bundle = details.get(name, {})
+        candidates = raw_by_name.get(identity(d.get("id")), [])
+        raw = candidates[0] if len(candidates) == 1 else {}
+        candidates = details.get(identity(d.get("id")), [])
+        bundle = candidates[0] if len(candidates) == 1 else {}
         dev_full = bundle.get("device") or raw or d
-        slug = d.get("slug") or safe_slug(name)
+        slug = device_slug(name, snap.get("domain_uuid"), d.get("id"))
         row = dict(d)
         meta = dev_full.get("metadata") or {}
         row.update(
@@ -619,6 +625,17 @@ def enrich_snapshot(run: Path, snap: dict) -> dict:
         row["_ifaces"] = ifaces
         row["_routes"] = routes
         row["_detail_errors"] = bundle.get("errors") or []
+        row["domain_uuid"] = snap.get("domain_uuid", "")
+        row.update(policy_refs(dev_full, assignments))
+        row["_vpn_coverage"] = []
+        for family, filename in (("ftds2svpns", "policies-vpn-s2s.json"), ("ravpns", "policies-vpn-ra.json")):
+            proof = evidence.get("endpoints", {}).get("/policy/" + family, {})
+            native = load_json(run / filename)
+            count = len(native) if isinstance(native, list) else 0
+            status = proof.get("status", "missing") if isinstance(native, list) else "missing"
+            if status == "complete":
+                status = "captured topology list; detail coverage must also be checked" if count else "verified empty topology list"
+            row["_vpn_coverage"].append({"family": family, "status": status, "count": count})
         devices_out.append(row)
 
     snap["devices"] = devices_out
@@ -654,6 +671,10 @@ MERGE_LIST_KEYS = (
     "protocol_ports",
     "port_groups",
     "security_zones",
+    "sgt_referenced",
+    "sgt_rule_references",
+    "vpn_s2s",
+    "vpn_ra",
 )
 
 
@@ -712,6 +733,7 @@ def merge_domain_bundles(run: Path, root_snap: dict) -> dict:
                     tagged = dict(row)
                     tagged.setdefault("domain", dname)
                     tagged.setdefault("domain_slug", dslug)
+                    tagged.setdefault("domain_uuid", duuid)
                     merged[key].append(tagged)
                 else:
                     merged[key].append(row)
@@ -1635,39 +1657,7 @@ class FMCReport:
         else:
             body.append('<div class="note">No static routes returned by FMC for this device.</div>')
 
-        ap = dev.get("access_policy")
-        if ap:
-            rules = [r for r in self.snap.get("access_rules") or [] if r.get("policy") == ap][:50]
-            body.append(
-                f'<div class="section-title">Access rules — {esc(ap)} '
-                f'<span class="count">(first {len(rules)} shown)</span></div>'
-            )
-            if rules:
-                rr = []
-                for r in rules:
-                    rr.append(
-                        "<tr>"
-                        f"<td>{esc(r.get('name', ''))}</td>"
-                        f"<td>{action_tag(r.get('action', ''))}</td>"
-                        f"<td>{esc(r.get('source_zones', ''))}</td>"
-                        f"<td>{esc(r.get('dest_zones', ''))}</td>"
-                        f"<td>{esc(r.get('source_networks', ''))}</td>"
-                        f"<td>{esc(r.get('dest_networks', ''))}</td>"
-                        "</tr>"
-                    )
-                body.append(
-                    self.site.table(
-                        f"rules_{slug}",
-                        ["Rule", "Action", "Src zone", "Dst zone", "Src net", "Dst net"],
-                        rr,
-                    )
-                )
-                total = sum(1 for r in self.snap.get("access_rules") or [] if r.get("policy") == ap)
-                if total > len(rules):
-                    body.append(
-                        f'<div class="note"><a href="../access_rules.html">View all access rules</a> '
-                        f"({total} in policy {esc(ap)})</div>"
-                    )
+        body.append(policy_sections(self, dev))
 
         self.site.page(f"devices/{slug}.html", name, "".join(body), depth=1)
 

@@ -69,7 +69,7 @@ _FQDN = re.compile(r"(?<![\w.-])((?:[a-z0-9-]+\.)+(?:com|net|org|io|ai|co|gov|ed
 ALLOWED_DOMAINS = frozenset({
     "netconverter.ai", "aws-netconverter.ai", "github.com", "w3.org", "draw.io",
     "nist.gov", "cisa.gov", "first.org", "python.org", "bitstream.com",
-    "fontconfig.org", "pan.dev", "dropbox.com",
+    "fontconfig.org", "pan.dev", "dropbox.com", "cisco.com",
 })
 
 
