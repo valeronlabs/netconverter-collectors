@@ -15,7 +15,7 @@ License: MIT
 
 from __future__ import annotations
 
-__version__ = "2.5.0"
+__version__ = "2.5.1"
 
 import argparse
 import hashlib

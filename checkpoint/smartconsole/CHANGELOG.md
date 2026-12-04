@@ -3,6 +3,41 @@
 All notable changes to the Check Point collector bundle. Collect and HTML share
 one `__version__` (entry script + `build_html.py`).
 
+## [1.5.7] — 2026-12-04
+
+### Security
+
+- The Windows helper clears an inherited password before bootstrap and asks for the
+  password only after dependency installation succeeds. `pip` cannot inherit the
+  collection password. Static regression checks cover this ordering; native Windows
+  execution remains unverified. Dependency installation uses `python -m pip` to
+  match the collection interpreter. If the Python entrypoint must install missing
+  `requests` itself, that bootstrap child receives an environment with the manager
+  password removed; the collection process retains its credential.
+
+- **The password can stay off every command line** (#19). `run_collect.bat` passed
+  the API password to `checkpoint_collect_data.py` as `--password`, where any local
+  user could read it in the process list for the whole collection, and the collector
+  had no other way to take it (`--password` was required). The collector now takes
+  `--password`, else the `CHECKPOINT_PASSWORD` environment variable, else a hidden
+  prompt (`getpass`); `run_collect.bat` stores the answer in `CHECKPOINT_PASSWORD`
+  and no longer puts it on the command line. `--password` still works; the README,
+  `HOW_TO_RUN.txt` and the Linux guide now show the prompt and the environment
+  variable instead. The password is sent only in the login request body and is not
+  logged or written to the run folder.
+- The collector removes `CHECKPOINT_PASSWORD` from its own environment once read, so
+  the `--verify-export` audit child does not inherit it, and `run_collect.bat` runs
+  under `setlocal`, so the password does not stay in the caller's `cmd` session.
+- An empty answer at the prompt, or no terminal to prompt on, stops with a clear
+  message (exit 2) instead of sending an empty password to the management server.
+- The re-collect command in the audit page and remediation notes no longer shows
+  `--password <PASS>`.
+- Collected data and output files are unchanged.
+- Validation: synthetic tests (`test_checkpoint_password_input.py`: environment,
+  prompt, flag precedence; the batch file read as text). Not tested against a live
+  Check Point management server of any version, and the batch file was not run on
+  Windows.
+
 ## [1.5.6] — 2026-08-19
 
 ### Fixed

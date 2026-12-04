@@ -7,6 +7,11 @@ Read-only. Prefer this script (or run_collect.sh / run_collect.bat) with mode
 Examples:
     python3 collect_for_netconverter.py --host fmc.example.com --user api_ro
     python3 collect_for_netconverter.py --host 10.1.1.10 --user api_ro --insecure
+
+The password reaches the collector child through its environment (FMC_PASSWORD),
+never its command line, so it does not show in the process list while the collect
+runs. Prefer the prompt or FMC_PASSWORD over --password: a --password value is
+still visible in this wrapper's own command line.
 """
 
 from __future__ import annotations
@@ -27,7 +32,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--host", required=True, help="FMC hostname or IP (no https://)")
     parser.add_argument("--user", required=True, help="FMC API username (read-only preferred)")
     parser.add_argument("--password", default=os.environ.get("FMC_PASSWORD", ""),
-                        help="Password (else FMC_PASSWORD env, else prompt)")
+                        help="Password (else FMC_PASSWORD env, else prompt). Prefer the prompt or "
+                             "FMC_PASSWORD: a value given here shows in this command line")
     parser.add_argument("--output", default=".", help="Output directory (default: current folder)")
     parser.add_argument("--insecure", action="store_true",
                         help="Skip TLS verification (lab / self-signed only)")
@@ -52,8 +58,6 @@ def main(argv: list[str] | None = None) -> int:
         "--user", args.user,
         "--output", args.output,
     ]
-    if args.password:
-        cmd.extend(["--password", args.password])
     if args.insecure:
         cmd.append("--insecure")
     if args.all_domains:
@@ -65,9 +69,16 @@ def main(argv: list[str] | None = None) -> int:
     # Force UTF-8 so Windows consoles do not drop collection.log / manifest.json.
     env.setdefault("PYTHONUTF8", "1")
     env.setdefault("PYTHONIOENCODING", "utf-8")
+    # The password goes to the collect child through its environment, never its argv:
+    # a command line is readable by any local user in the process list. Without one,
+    # fmc_collect_data.py prompts (getpass). The HTML and packaging children get none.
+    env.pop("FMC_PASSWORD", None)
+    collect_env = dict(env)
+    if args.password:
+        collect_env["FMC_PASSWORD"] = args.password
 
     print(f"Collecting ({args.mode}) from {args.host} …")
-    rc = subprocess.call(cmd, cwd=str(HERE), env=env)
+    rc = subprocess.call(cmd, cwd=str(HERE), env=collect_env)
     if rc != 0:
         print("Collect failed. See CUSTOMER.md troubleshooting.", file=sys.stderr)
         return rc

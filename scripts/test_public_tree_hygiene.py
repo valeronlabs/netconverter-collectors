@@ -4,7 +4,9 @@
 The public collectors repo is one-way and public; a leak there cannot be recalled.
 This test scans exactly the files ``scripts/publish_public.py`` would copy
 (including untracked files sitting in a managed folder, because the publish
-script ships those too) and fails on:
+script ships those too) and fails on the classes below. Run from a published copy,
+where the private source of a root file (``public/AGENTS.md``) is absent, it scans the
+root files the publish wrote there instead (``AGENTS.md``, ``PUBLISHED.md``). It fails on:
 
 * absolute home-directory paths (macOS, Linux and Windows user folders),
 * cloud-storage and customer-folder markers (the sync-client folder names and
@@ -73,6 +75,17 @@ ALLOWED_DOMAINS = frozenset({
 })
 
 
+def in_published_tree() -> bool:
+    """True when this runs from a published copy (valeronlabs) rather than the private tree.
+
+    Only publish_public.py writes PUBLISHED.md, and the private-only source folder of the
+    public AGENTS.md (``public/``) never ships.
+    """
+    return (REPO_ROOT / "PUBLISHED.md").is_file() and not any(
+        (REPO_ROOT / source).exists() for source in pub.ROOT_SOURCES.values()
+    )
+
+
 def published_files() -> list[tuple[str, Path]]:
     """(published path, source path) for every file the publish would write."""
     folders = pub.managed_folders()
@@ -81,8 +94,12 @@ def published_files() -> list[tuple[str, Path]]:
         for rel in pub.iter_source_files(folders)
     ]
     # Rendered from these sources rather than copied verbatim.
-    out += [("README.md", REPO_ROOT / "README.md"),
-            ("collectors.lock.json", REPO_ROOT / "collectors.lock.json")]
+    root = ["README.md", "collectors.lock.json"]
+    if in_published_tree():
+        # The mapped sources stay private; here the shipped files are what to scan.
+        root += [str(rel) for rel in pub.ROOT_SOURCES] + ["PUBLISHED.md"]
+    have = {p for p, _ in out}
+    out += [(name, REPO_ROOT / name) for name in root if name not in have]
     return out
 
 
@@ -156,10 +173,53 @@ def test_published_tree_has_no_machine_paths_or_public_addresses():
 
 
 def test_scan_covers_what_publish_ships():
-    published = {p for p, _ in published_files()}
-    assert "palo/panorama/test_palo_model.py" in published
-    assert "AGENTS.md" in published and "README.md" in published
-    assert not any(p.startswith("palo/scm/") for p in published), "scaffold must not ship"
+    files = dict(published_files())
+    assert "palo/panorama/test_palo_model.py" in files
+    assert "README.md" in files and "collectors.lock.json" in files
+    # Root files published from another source path (the public AGENTS.md) are scanned
+    # from the bytes that ship: the mapped source here, the shipped file in a published tree.
+    for rel, source in pub.ROOT_SOURCES.items():
+        assert str(rel) in files, f"{rel} ships but the scan does not cover it"
+        expected = rel if in_published_tree() else source
+        assert files[str(rel)].resolve() == (REPO_ROOT / expected).resolve()
+    if in_published_tree():
+        assert "PUBLISHED.md" in files
+    assert not any(p.startswith("palo/scm/") for p in files), "scaffold must not ship"
+
+
+def test_every_file_a_real_publish_writes_is_scanned(tmp_path, monkeypatch, capsys):
+    # Run the publish itself into a scratch target: a file it writes that the scan set
+    # lacks (a new rendered root file, say) would ship unscanned. Works in both trees.
+    target = tmp_path / "target"
+    (target / ".git").mkdir(parents=True)
+    (target / "README.md").write_text("", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["publish_public.py", "--target", str(target)])
+    assert pub.main() == 0, capsys.readouterr().out
+    written = {p.relative_to(target).as_posix() for p in target.rglob("*")
+               if p.is_file() and ".git" not in p.relative_to(target).parts}
+    scanned = {p for p, _ in published_files()}
+    if not in_published_tree():
+        scanned.add("PUBLISHED.md")  # rendered from the lockfile and commit id only
+    assert written, "the publish wrote nothing"
+    assert not written - scanned, f"published but not scanned: {sorted(written - scanned)}"
+
+
+def test_published_tree_root_files_are_scanned(tmp_path, monkeypatch):
+    # A published tree: what publish_public.py writes at the root, and no public/ folder.
+    for name in ("AGENTS.md", "PUBLISHED.md", "README.md", "collectors.lock.json", "LICENSE"):
+        (tmp_path / name).write_text("synthetic\n", encoding="utf-8")
+    monkeypatch.setattr(pub, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(sys.modules[__name__], "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(pub, "managed_folders", lambda: [])
+    assert in_published_tree()
+    files = dict(published_files())
+    for name in ("AGENTS.md", "PUBLISHED.md", "README.md", "collectors.lock.json"):
+        assert files.get(name) == tmp_path / name, name
+    # The private tree is never mistaken for a published one.
+    (tmp_path / "public").mkdir()
+    (tmp_path / "public" / "AGENTS.md").write_text("synthetic\n", encoding="utf-8")
+    assert not in_published_tree()
+    assert dict(published_files())["AGENTS.md"] == tmp_path / "public" / "AGENTS.md"
 
 
 def test_detector_flags_each_class_and_allows_synthetic_values():

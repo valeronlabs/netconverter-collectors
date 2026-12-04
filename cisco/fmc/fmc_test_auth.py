@@ -7,7 +7,7 @@ No configuration is exported.
 
 Usage:
     python fmc_test_auth.py --host 10.1.1.100 --user api_readonly
-    python fmc_test_auth.py --host fmc.example.com --user admin --password 'secret'
+    FMC_PASSWORD=... python fmc_test_auth.py --host fmc.example.com --user admin
     python fmc_test_auth.py --host 192.168.1.50 --user ro --insecure
 
 License: MIT

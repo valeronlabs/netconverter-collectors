@@ -5,7 +5,7 @@ Center (FMC) configuration over the REST API, renders a browsable HTML view, and
 packages a single `fmc_audit_*.zip` you upload to **NetConverter** for audit,
 optimization, and migration to Palo Alto / Fortinet.
 
-**Hand this folder to customers with [CUSTOMER.md](CUSTOMER.md)** (short runbook:
+**Use the complete [2.5.1 release repository](https://github.com/valeronlabs/netconverter-collectors/releases/tag/fmc-v2.5.1), including shared `core/`, with [CUSTOMER.md](CUSTOMER.md)** (short runbook:
 auth → `./run_collect.sh … full` → send only `fmc_audit_*.zip`).
 
 Read-only: the collector only issues `GET` requests (plus the auth token call).
@@ -153,7 +153,7 @@ Send the single **`fmc_audit_*.zip`** (not the loose folder). It contains the
 |--------|---------|
 | `--host` | FMC IP or hostname, no `https://` (**required**) |
 | `--user` | API username (**required**) |
-| `--password` | Password (or `FMC_PASSWORD` env, else prompt) |
+| `--password` | Password (or `FMC_PASSWORD` env, else prompt). Prefer the prompt or `FMC_PASSWORD`: a value here is visible in the process list |
 | `--domain-uuid` | Specific domain UUID (default: token domain) |
 | `--all-domains` | Collect every authorized domain into `domains/<name>/` |
 | `--output` | Output parent directory (default `.`) |

@@ -4,6 +4,38 @@ All notable changes to the FMC collector and its HTML builder. Collect and HTML
 share one `__version__`. Versions are independent of other collectors and of
 the NetConverter.local appliance.
 
+## [2.5.1] — 2026-12-04
+
+### Security
+
+- The Windows helper clears an inherited password before bootstrap and asks for the
+  password only after dependency installation succeeds. `pip` cannot inherit the
+  collection password. Static regression checks cover this ordering; native Windows
+  execution remains unverified. Dependency installation uses `python -m pip` to
+  match the collection interpreter. If the Python entrypoint must install missing
+  `requests` itself, that bootstrap child receives an environment with the manager
+  password removed; the collection process retains its credential.
+- The FMC password no longer appears on any child process's command line (#19).
+  `collect_for_netconverter.py`, `run_collect.sh` and `run_collect.bat` passed it to
+  `fmc_collect_data.py` as `--password`, whether it came from the flag or from
+  `FMC_PASSWORD`, so any local user could read it in the process list while the
+  collect ran. They now hand it over in the child's `FMC_PASSWORD` environment
+  variable, only to the collect step (the HTML and packaging steps get none); with no
+  password the collector prompts (`getpass`). `--password` is still accepted, but the
+  prompt or `FMC_PASSWORD` is preferred because a flag value shows in the caller's own
+  command line. The collector itself never logs or writes the password
+  (`collection.log`, `manifest.json` and the snapshot files do not carry it).
+- `run_collect.bat` runs under `setlocal` and clears `FMC_PASSWORD` after the collect
+  step, so the HTML and packaging steps do not inherit it and it does not stay in the
+  caller's `cmd` session. `run_collect.sh` drops an export attribute that a caller's
+  own `PASSWORD` variable would otherwise put on the password.
+- The `fmc_test_auth.py` usage example no longer shows `--password` with a value.
+- Collected data, output files and the HTML are unchanged.
+- Validation: synthetic tests (`test_fmc_password_argv.py`: wrapper argv and env by
+  flag, by environment and with neither; `run_collect.sh` run with a stand-in Python;
+  the batch file read as text). Not tested against a live FMC of any version, and the
+  batch file was not run on Windows.
+
 ## [2.5.0] — 2026-12-04
 
 - Added native SLA monitor, SNMP alert, FlexConfig, platform-settings and decryption

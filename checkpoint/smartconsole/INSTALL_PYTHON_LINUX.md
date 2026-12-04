@@ -225,7 +225,6 @@ With venv activated and credentials from your Check Point administrator:
 python3 checkpoint_collect_data.py \
   --mgmt-ip YOUR_MGMT_IP \
   --username YOUR_API_USER \
-  --password 'YOUR_PASSWORD' \
   --port 4434 \
   --full-objects \
   --where-used \
@@ -233,6 +232,10 @@ python3 checkpoint_collect_data.py \
 ```
 
 Use port `443` if that is what your environment uses.
+
+The collector prompts for the password (hidden). To run unattended, export
+`CHECKPOINT_PASSWORD` first. `--password` still works, but other local users can read a
+command-line value in the process list.
 
 ---
 

@@ -31,14 +31,18 @@ On Linux, use `pip3` and see [INSTALL_PYTHON_LINUX.md](INSTALL_PYTHON_LINUX.md) 
 Replace the values with your environment:
 
 ```bat
-python checkpoint_collect_data.py --mgmt-ip YOUR_MGMT_IP --username YOUR_API_USER --password "YOUR_PASSWORD" --port 4434 --full-objects --where-used --verify-export
+python checkpoint_collect_data.py --mgmt-ip YOUR_MGMT_IP --username YOUR_API_USER --port 4434 --full-objects --where-used --verify-export
 ```
+
+The collector prompts for the password (hidden). To run unattended, set it in the
+`CHECKPOINT_PASSWORD` environment variable instead. `--password` still works, but any
+other user on this PC can read a command-line value in the process list.
 
 | Option | Meaning |
 |--------|---------|
 | `--mgmt-ip` | Management server IP or hostname |
 | `--username` | API username |
-| `--password` | API password |
+| `--password` | API password (else `CHECKPOINT_PASSWORD`, else a hidden prompt; prefer those) |
 | `--port` | API port (default **4434**; use `443` if your admin says so) |
 | `--output` | Optional folder for output (default: current folder) |
 | `--full-objects` | Host/network/range objects at **full** detail (object-level NAT + group membership) |

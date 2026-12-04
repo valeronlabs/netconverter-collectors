@@ -36,7 +36,7 @@ if str(_script_dir) not in sys.path:
 from core.cve_intel import cpe_for_version, fetch_cve_intel
 from core.html_theme import CSS, JS, vendor
 
-__version__ = "1.5.6"
+__version__ = "1.5.7"
 
 # Nav pages omitted from the customer browse-only HTML (see --analysis).
 _ANALYSIS_NAV = frozenset({
@@ -3308,7 +3308,7 @@ class HtmlSite:
         recollect = (
             build_recollect_command(flags) if build_recollect_command else
             "python checkpoint_collect_data.py \\\n"
-            "  --mgmt-ip <IP> --username <USER> --password <PASS> \\\n"
+            "  --mgmt-ip <IP> --username <USER> \\\n"
             "  --full-objects --where-used --verify-export --output ."
         )
         body.append('<div class="section-title">Recommended re-collect command (Management API)</div>')

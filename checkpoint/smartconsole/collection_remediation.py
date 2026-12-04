@@ -10,7 +10,7 @@ def _cmd(*parts: str) -> str:
 
 COLLECTOR_BASE = _cmd(
     "python checkpoint_collect_data.py",
-    "--mgmt-ip <IP> --username <USER> --password <PASS>",
+    "--mgmt-ip <IP> --username <USER>",  # prompts; or set CHECKPOINT_PASSWORD
 )
 
 ROUTING_COLLECTOR = _cmd(

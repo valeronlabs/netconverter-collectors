@@ -9,7 +9,7 @@ Read-only: token auth + GET only — no writes to FMC.
 
 Usage:
     python fmc_collect_data.py --host 10.1.1.100 --user api_ro --output .
-    python fmc_collect_data.py --host fmc.example.com --user admin --password 'secret'
+    FMC_PASSWORD=... python fmc_collect_data.py --host fmc.example.com --user admin
     python fmc_collect_data.py --host 192.168.1.50 --user ro --insecure --quick
 
 License: MIT
@@ -17,7 +17,7 @@ License: MIT
 
 from __future__ import annotations
 
-__version__ = "2.5.0"
+__version__ = "2.5.1"
 
 import argparse
 import base64
@@ -53,9 +53,12 @@ try:
     urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 except ImportError:
     import subprocess
+    # Dependency installation needs no manager credential. Retain it only in this process.
+    _bootstrap_env = os.environ.copy()
+    _bootstrap_env.pop("FMC_PASSWORD", None)
 
     safe_print("First run: installing required Python package 'requests' …")
-    subprocess.check_call([sys.executable, "-m", "pip", "install", "requests"], stdout=subprocess.DEVNULL)
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "requests"], stdout=subprocess.DEVNULL, env=_bootstrap_env)
     import requests
     import urllib3
 

@@ -1,5 +1,5 @@
 ================================================================================
-NetConverter — Check Point Collector v1.5.6
+NetConverter — Check Point Collector v1.5.7
 Customer run instructions (read-only)
 ================================================================================
 
@@ -36,20 +36,23 @@ WINDOWS — easiest path
 --------------------------------------------------------------------------------
 WINDOWS / LINUX — command line
 --------------------------------------------------------------------------------
-  cd path\to\NetConverter-CheckPoint-Collector-v1.5.6
+  cd path\to\NetConverter-CheckPoint-Collector-v1.5.7
 
   pip install -r requirements.txt
 
   python checkpoint_collect_data.py ^
       --mgmt-ip YOUR_MGMT_IP ^
       --username YOUR_API_USER ^
-      --password "YOUR_PASSWORD" ^
       --port 4434 ^
       --full-objects ^
       --where-used ^
       --verify-export
 
   Linux tip: use python3 / pip3, and put the command on one line (no ^).
+
+  The collector prompts for the password (hidden). To run unattended, set
+  CHECKPOINT_PASSWORD in the environment first. --password still works, but
+  other users on this PC can read a command-line value in the process list.
 
   Multi-Domain (MDS) — one CMA:
       add  --domain "CMA_NAME"
@@ -59,7 +62,7 @@ WINDOWS / LINUX — command line
 
   Confirm version first:
       python checkpoint_collect_data.py --version
-      (must print 1.5.6)
+      (must print 1.5.7)
 
 --------------------------------------------------------------------------------
 OUTPUT
@@ -81,7 +84,7 @@ SOURCE / LATEST
 --------------------------------------------------------------------------------
   GitHub (public): https://github.com/valeronlabs/netconverter-collectors
   Path: checkpoint/smartconsole/
-  Version in this package: 1.5.6
+  Version in this package: 1.5.7
   Re-collect after an older zip: CUSTOMER_RECOLLECT.md
 
 Questions: ValeronLabs / NetConverter engagement contact.

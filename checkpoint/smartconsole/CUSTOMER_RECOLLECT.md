@@ -21,4 +21,4 @@ Confirm version:
 python checkpoint_collect_data.py --version
 ```
 
-Must print `1.5.6`.
+Must print `1.5.6` or later.

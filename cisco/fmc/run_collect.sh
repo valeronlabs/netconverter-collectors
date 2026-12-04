@@ -4,7 +4,10 @@
 # Usage:
 #   ./run_collect.sh --host 10.1.1.100 --user api_ro [--password SECRET] [--insecure] [quick|full]
 #
-# Password may also be set via FMC_PASSWORD (env or .env file). If omitted, Python prompts.
+# Password may also be set via the FMC_PASSWORD environment variable. If omitted, Python prompts.
+# The password reaches fmc_collect_data.py through its environment, never its command
+# line (a command line is visible in the process list). Prefer the prompt or
+# FMC_PASSWORD over --password, which still shows in this script's own command line.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -17,7 +20,8 @@ Required:
   --user USER       API username (read-only account recommended)
 
 Options:
-  --password PASS   API password (else FMC_PASSWORD env or interactive prompt)
+  --password PASS   API password (else FMC_PASSWORD env or interactive prompt;
+                    prefer those: a value here shows in this command line)
   --insecure        Skip TLS verification (self-signed / lab FMC only)
   --output DIR      Output directory (default: current folder)
   --format zip|tgz  Delivery archive format (default: zip)
@@ -36,6 +40,9 @@ EOF
 
 HOST=""
 USER=""
+# unset first: a PASSWORD exported by the caller would otherwise stay exported and
+# carry the FMC password into every child (pip, HTML, packaging).
+unset PASSWORD
 PASSWORD=""
 OUTPUT="."
 INSECURE=0
@@ -61,6 +68,8 @@ done
 HOST="${HOST:-${FMC_HOST:-}}"
 USER="${USER:-${FMC_USER:-}}"
 PASSWORD="${PASSWORD:-${FMC_PASSWORD:-}}"
+# Only the collect step receives the password, and only through its environment.
+unset FMC_PASSWORD
 
 if [[ -z "$HOST" || -z "$USER" ]]; then
   echo "Error: --host and --user are required." >&2
@@ -75,13 +84,16 @@ fi
 PY=.venv/bin/python
 
 PULL_ARGS=(--host "$HOST" --user "$USER" --output "$OUTPUT")
-[[ -n "$PASSWORD" ]] && PULL_ARGS+=(--password "$PASSWORD")
 [[ "$INSECURE" -eq 1 ]] && PULL_ARGS+=(--insecure)
 [[ "$ALL_DOMAINS" -eq 1 ]] && PULL_ARGS+=(--all-domains)
 [[ "$MODE" == "quick" ]] && PULL_ARGS+=(--quick)
 
 echo "=== FMC pull ($MODE) → $HOST ==="
-$PY fmc_collect_data.py "${PULL_ARGS[@]}"
+if [[ -n "$PASSWORD" ]]; then
+  FMC_PASSWORD="$PASSWORD" $PY fmc_collect_data.py "${PULL_ARGS[@]}"
+else
+  $PY fmc_collect_data.py "${PULL_ARGS[@]}"   # prompts (getpass)
+fi
 
 RUN=$(ls -td "$OUTPUT"/run-* 2>/dev/null | head -1)
 if [[ -z "$RUN" ]]; then

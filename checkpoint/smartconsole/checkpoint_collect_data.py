@@ -29,8 +29,11 @@ Why Revision 2 (vs. the original collectors):
 
 Usage:
     python checkpoint_collect_data.py --mgmt-ip <IP> --username <USER> \
-        --password <PASS> [--port 443] [--output .] [--domain DOMAIN] \
-        [--where-used] [--read-write]
+        [--port 443] [--output .] [--domain DOMAIN] [--where-used] [--read-write]
+
+    The password is prompted for (hidden), or read from CHECKPOINT_PASSWORD, or
+    given with --password. Prefer the prompt or the environment variable: a
+    --password value is visible to other local users in the process list.
 
 Output:
     run-YYYYMMDD-HHMMSS/   (JSON exports, manifests, progress log)
@@ -38,7 +41,7 @@ Output:
 """
 from __future__ import print_function
 
-__version__ = "1.5.6"
+__version__ = "1.5.7"
 
 import argparse
 import csv
@@ -49,6 +52,7 @@ import sys
 import time
 import zipfile
 from datetime import datetime
+from getpass import getpass
 from pathlib import Path
 
 # --- dependency bootstrap -------------------------------------------------
@@ -58,13 +62,16 @@ try:
     import requests
 except ImportError:
     import subprocess
+    # Dependency installation needs no manager credential. Retain it only in this process.
+    _bootstrap_env = os.environ.copy()
+    _bootstrap_env.pop("CHECKPOINT_PASSWORD", None)
     print("First run: installing required Python package 'requests' ...")
     _ok = False
     for _extra in ([], ["--user"]):
         try:
             subprocess.check_call(
                 [sys.executable, "-m", "pip", "install", "requests"] + _extra,
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=_bootstrap_env)
             import requests
             _ok = True
             break
@@ -1832,7 +1839,10 @@ def main():
     parser.add_argument("--version", action="version", version="%(prog)s {}".format(__version__))
     parser.add_argument("--mgmt-ip", required=True, help="Management server IP or hostname")
     parser.add_argument("--username", required=True, help="API username")
-    parser.add_argument("--password", required=True, help="API password")
+    parser.add_argument("--password", default=None,
+                        help="API password (else CHECKPOINT_PASSWORD env, else a hidden prompt). "
+                             "Prefer the prompt or CHECKPOINT_PASSWORD: a value given here is "
+                             "visible in the process list")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT,
                         help="Management API port (default: {})".format(DEFAULT_PORT))
     parser.add_argument("--output", default=".",
@@ -1858,6 +1868,18 @@ def main():
     parser.add_argument("--verify-export", action="store_true",
                         help="Run export-quality audit after collection and warn on critical issues")
     args = parser.parse_args()
+    password = args.password or os.environ.get("CHECKPOINT_PASSWORD")
+    # Children (the --verify-export audit) need no password: keep it out of their env.
+    os.environ.pop("CHECKPOINT_PASSWORD", None)
+    if not password:
+        try:
+            password = getpass("Check Point API password for {}: ".format(args.username))
+        except EOFError:
+            password = ""
+    if not password:
+        print("ERROR: no API password. Run interactively to be prompted, or set "
+              "CHECKPOINT_PASSWORD in the environment.")
+        sys.exit(2)
 
     verify = args.ca_cert if args.ca_cert else False
     if verify is False:
@@ -1865,7 +1887,7 @@ def main():
               "Check Point mgmt certs). Pass --ca-cert <bundle> to verify.")
 
     collector = CheckpointCollector(
-        args.mgmt_ip, args.port, args.username, args.password, args.output,
+        args.mgmt_ip, args.port, args.username, password, args.output,
         domain=args.domain, all_domains=args.all_domains, read_only=not args.read_write,
         where_used=args.where_used,
         full_objects=args.full_objects, resolve_referenced=not args.no_resolve_referenced,

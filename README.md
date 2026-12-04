@@ -6,13 +6,15 @@ Each **vendor / technology** folder contains a standalone pull script you run **
 
 ## Cisco FMC: current release and recollection
 
-Use [FMC collector 2.5.0](https://github.com/valeronlabs/netconverter-collectors/releases/tag/fmc-v2.5.0) for a fresh **full** capture. It adds native policy details, explicitly referenced security group tag (SGT) details, Security Intelligence feeds and corrected device-group inventory reads. See the [FMC instructions](cisco/fmc/README.md) and [release notes](cisco/fmc/CHANGELOG.md).
+Use [FMC collector 2.5.1](https://github.com/valeronlabs/netconverter-collectors/releases/tag/fmc-v2.5.1) for a fresh **full** capture. It retains the 2.5.0 native policy, security group tag (SGT), Security Intelligence and device-group capture improvements, and keeps prompted passwords off child-process command lines. See the [FMC instructions](cisco/fmc/README.md) and [release notes](cisco/fmc/CHANGELOG.md).
+
+Already completed the requested full capture with 2.5.0? Send that entire ZIP; 2.5.1 changes password handling without changing capture coverage, so its version alone does not require another run.
 
 Run on a computer that can reach FMC, using an API account authorized to read the required domains. Passwords are entered locally. Start from the complete repository so the shared `core/` files are present:
 
 ```bash
-git clone --branch fmc-v2.5.0 https://github.com/valeronlabs/netconverter-collectors.git netconverter-collectors-fmc-2.5.0
-cd netconverter-collectors-fmc-2.5.0/cisco/fmc
+git clone --branch fmc-v2.5.1 https://github.com/valeronlabs/netconverter-collectors.git netconverter-collectors-fmc-2.5.1
+cd netconverter-collectors-fmc-2.5.1/cisco/fmc
 ./run_collect.sh --host FMC_HOST --user API_USER full
 ```
 
@@ -61,7 +63,7 @@ Themes match **NetConverter.local** (Check Point magenta, Palo orange, FMC blue,
 ```bash
 cd checkpoint/smartconsole
 pip install -r requirements.txt
-python checkpoint_collect_data.py --mgmt-ip MGMT_IP --username API_USER --password 'PASSWORD' --port 4434
+python checkpoint_collect_data.py --mgmt-ip MGMT_IP --username API_USER --port 4434   # prompts for the password
 python build_html.py --input run-YYYYMMDD-HHMMSS
 open run-YYYYMMDD-HHMMSS/html_view/index.html
 ```
