@@ -50,9 +50,12 @@ python package_run.py --input run-YYYYMMDD-HHMMSS   # -> fmc_audit_YYYYMMDD-HHMM
 ./run_collect.sh --host FMC_HOST --user API_USER full
 ```
 
-Windows: `run_collect.bat` (same flags). The `.bat` helper forces UTF-8 so a
+Windows: `run_collect.bat` prompts for connection details and runs a full capture;
+it does not forward command-line flags. Use the Python commands above when you
+need `--all-domains` or other collector options. The `.bat` helper forces UTF-8 so a
 default Windows console cannot drop `collection.log` / `manifest.json` after a
-successful pull. Lab / self-signed FMC: add `--insecure`.
+successful pull. For a lab / self-signed FMC, the batch helper prompts about TLS;
+the shell wrapper and Python collector accept `--insecure`.
 
 ## What you get
 

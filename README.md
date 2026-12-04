@@ -4,6 +4,22 @@ Read-only firewall configuration collection scripts for [NetConverter](https://n
 
 Each **vendor / technology** folder contains a standalone pull script you run **on your network** against the management plane. Output is a bundle you upload into **NetConverter.local** or **netconverter.ai** for browse, audit, diff, and migration.
 
+## Cisco FMC: current release and recollection
+
+Use [FMC collector 2.5.0](https://github.com/valeronlabs/netconverter-collectors/releases/tag/fmc-v2.5.0) for a fresh **full** capture. It adds native policy details, explicitly referenced security group tag (SGT) details, Security Intelligence feeds and corrected device-group inventory reads. See the [FMC instructions](cisco/fmc/README.md) and [release notes](cisco/fmc/CHANGELOG.md).
+
+Run on a computer that can reach FMC, using an API account authorized to read the required domains. Passwords are entered locally. Start from the complete repository so the shared `core/` files are present:
+
+```bash
+git clone --branch fmc-v2.5.0 https://github.com/valeronlabs/netconverter-collectors.git netconverter-collectors-fmc-2.5.0
+cd netconverter-collectors-fmc-2.5.0/cisco/fmc
+./run_collect.sh --host FMC_HOST --user API_USER full
+```
+
+The shell wrapper creates a local `.venv` and installs its dependencies automatically. On Windows, `run_collect.bat` prompts for connection details and performs a full capture; it does not accept the shell wrapper’s flags. For multi-domain capture, use the Python command in the [FMC instructions](cisco/fmc/README.md) with `--all-domains`, or add that flag to `run_collect.sh`, only when all those domains are authorized and required. Review the generated Completeness page and return the **complete `fmc_audit_*.zip`**, including JSON and collection evidence, through your agreed secure transfer channel.
+
+A newer collector cannot repair missing data in an old ZIP. Failed or unsupported API reads stay visible; zero captured VPN records does not prove that no VPN exists. Import the new ZIP into NetConverter Local, select the firewall, review its audit and capture readiness, then export its device handoff ZIP for hosted prescan, validation and optimization. These are separate steps from generating a Palo Alto or Fortinet configuration. Collector tests use synthetic API responses; live FMC and hardware acceptance are not claimed.
+
 ## Layout
 
 ```
