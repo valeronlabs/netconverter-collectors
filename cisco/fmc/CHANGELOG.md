@@ -4,6 +4,28 @@ All notable changes to the FMC collector and its HTML builder. Collect and HTML
 share one `__version__`. Versions are independent of other collectors and of
 the NetConverter.local appliance.
 
+## [2.5.0] — 2026-12-04
+
+- Added native SLA monitor, SNMP alert, FlexConfig, platform-settings and decryption
+  policy catalogs. Full mode separately retains listed policies and validated GET-by-ID
+  bodies in `policy-details/<family>/<id>.json`, with a 5,000-record expansion budget
+  per family. Identity mismatches and budget exhaustion remain explicit receipts.
+- Captures access-policy security intelligence lists/details, file rules, Snort 3
+  intrusion rules, and documented platform HTTP/NetFlow/SNMP sections. Successful
+  resource reads do not establish complete effective behavior or target conversion.
+- DNS now collects documented `allowdnsrules` and `blockdnsrules`; decryption rules
+  use `decryptionpolicyrules`. Native arrays preserve family order without inventing
+  a combined order. Legacy SSL endpoint results remain separate observations.
+- Corrected device-group collection to `/devicegroups/devicegrouprecords`, added
+  separate SI network-feed capture, and bounded GET-by-ID for explicitly typed
+  access-rule SGT references. Original catalog errors remain beside individual
+  detail receipts; 422 is not guessed to mean ISE is enabled or the page is too big.
+  Validated definitions and diagnostic response envelopes are separate files.
+- Validation is synthetic/offline, including failed/partial child lists, identity
+  mismatch, unsafe IDs and bounded expansion. Not tested against a live FMC 7.6.7
+  (or another live FMC version). Older archives require recollection; missing data
+  cannot be reconstructed. Public publication and Local release are separate steps.
+
 ## [2.4.0] — 2026-12-03
 
 - Full collection now reads native site-to-site and remote-access VPN topology lists,

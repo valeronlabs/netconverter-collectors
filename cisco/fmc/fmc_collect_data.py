@@ -17,7 +17,7 @@ License: MIT
 
 from __future__ import annotations
 
-__version__ = "2.4.0"
+__version__ = "2.5.0"
 
 import argparse
 import base64
@@ -38,6 +38,8 @@ _HERE = Path(__file__).resolve().parent
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 from vpn_capture import collect_vpn
+from policy_capture import collect_policy_details, _safe_id
+from sgt_capture import collect_sgt_details
 from safe_stdio import configure_stdio, safe_print  # noqa: E402
 
 configure_stdio()
@@ -160,22 +162,23 @@ OBJECT_EXPORTS: list[tuple[str, str, str]] = [
     ("variablesets", "objects-variablesets.json", "variable_sets"),
     ("realms", "objects-realms.json", "realms"),
     ("networkfeeds", "objects-networkfeeds.json", "network_feeds"),
+    ("sinetworkfeeds", "objects-sinetworkfeeds.json", "si_network_feeds"),
     ("dynamicobjects", "objects-dynamicobjects.json", "dynamic_objects"),
+    ("slamonitors", "objects-slamonitors.json", "sla_monitors"),
     ("ikev1policies", "objects-ikev1policies.json", "ikev1_policies"),
     ("ikev2policies", "objects-ikev2policies.json", "ikev2_policies"),
     ("ikev1ipsecproposals", "objects-ikev1ipsecproposals.json", "ikev1_ipsec_proposals"),
     ("ikev2ipsecproposals", "objects-ikev2ipsecproposals.json", "ikev2_ipsec_proposals"),
-    # Security Group Tags (TrustSec / ISE). When ISE is enabled, FMC refuses
-    # /object/securitygrouptags (HTTP 422) and the live catalog is
-    # /object/isesecuritygrouptags. Both are attempted; access-rule references
-    # are always harvested separately so SGT use is never lost.
+    # Custom and ISE tags are separate catalogs. A GET 422 alone does not
+    # establish ISE configuration or a query-limit problem. Keep both receipts
+    # and capture explicitly typed references separately via documented IDs.
     ("isesecuritygrouptags", "objects-isesecuritygrouptags.json", "ise_security_group_tags"),
     ("securitygrouptags", "objects-securitygrouptags.json", "security_group_tags"),
 ]
 
 # Inventory / device-management (not under /object/)
 INVENTORY_EXPORTS: list[tuple[str, str, str]] = [
-    ("devices/devicegrouprecords", "inventory-devicegroups.json", "device_groups"),
+    ("devicegroups/devicegrouprecords", "inventory-devicegroups.json", "device_groups"),
     ("devices/ftddevicecluster", "inventory-ftdclusters.json", "ftd_clusters"),
 ]
 
@@ -188,9 +191,13 @@ POLICY_EXPORTS: list[tuple[str, str, str, list[str] | None]] = [
     ("intrusionpolicies", "policies-intrusion.json", "intrusion_policies", None),
     ("filepolicies", "policies-file.json", "file_policies", None),
     ("sslpolicies", "policies-ssl.json", "ssl_policies", None),
-    ("dnspolicies", "policies-dns.json", "dns_policies", ["dnsrules"]),
+    ("dnspolicies", "policies-dns.json", "dns_policies", ["allowdnsrules", "blockdnsrules"]),
     ("identitypolicies", "policies-identity.json", "identity_policies", None),
     ("healthpolicies", "policies-health.json", "health_policies", None),
+    ("snmpalerts", "policies-snmpalerts.json", "snmp_alerts", None),
+    ("flexconfigpolicies", "policies-flexconfig.json", "flexconfig_policies", None),
+    ("ftdplatformsettingspolicies", "policies-platformsettings.json", "platform_settings_policies", None),
+    ("decryptionpolicies", "policies-decryption.json", "decryption_policies", ["decryptionpolicyrules"]),
 ]
 
 # Quick-mode subsets
@@ -639,6 +646,8 @@ class FMCClient:
         try:
             body = self.get_json(path)
             if not isinstance(body, dict) or "_error" in body or not body.get("id"):
+                if isinstance(body, dict) and isinstance(body.get("_error"), int):
+                    evidence["http_status"] = body["_error"]
                 evidence["error"] = (f"HTTP {body['_error']}" if isinstance(body, dict) and "_error" in body
                                      else "Expanded native record is absent")
                 return body if isinstance(body, dict) else {"_error": "invalid_response"}
@@ -781,9 +790,9 @@ def _sgt_ref_record(ref: dict, *, policy: str, policy_id: str, rule: str, rule_i
 def harvest_sgts_from_access_rules(pol_rules_by_policy: list[tuple[str, str, dict]]) -> tuple[list[dict], list[dict]]:
     """Collect unique SGT catalog rows and per-rule references from native ACP JSON.
 
-    FMC may refuse the SGT object catalog when ISE is enabled (HTTP 422). Access
-    rules still carry sourceSecurityGroupTags / destinationSecurityGroupTags, so
-    those fields are the authoritative proof of SGT use for NetConverter analysis.
+    Failed catalog reads do not establish their cause. Access rules still carry
+    sourceSecurityGroupTags / destinationSecurityGroupTags; those fields prove
+    SGT use, while individual native definitions require separate capture.
     """
     catalog: dict[str, dict] = {}
     references: list[dict] = []
@@ -1055,6 +1064,13 @@ MERGE_SNAP_LIST_KEYS = (
     "intrusion_policies",
     "file_policies",
     "ssl_policies",
+    "decryption_policies",
+    "snmp_alerts",
+    "flexconfig_policies",
+    "platform_settings_policies",
+    "sla_monitors",
+    "si_network_feeds",
+    "sgt_details",
     "device_groups",
     "applications",
     "hosts",
@@ -1336,7 +1352,7 @@ def _rule_flatteners(rules_seg: str):
         return lambda pn, pid, r: flatten_nat_rule(pn, pid, r, nat_kind=rules_seg), "nat_rules"
     if rules_seg == "prefilterrules":
         return flatten_prefilter_rule, "prefilter_rules"
-    if rules_seg == "dnsrules":
+    if rules_seg in ("dnsrules", "allowdnsrules", "blockdnsrules"):
         return flatten_dns_rule, "dns_rules"
     return None, None
 
@@ -1418,6 +1434,7 @@ def collect(
             )
 
     policy_exports = POLICY_EXPORTS if not quick else POLICY_EXPORTS[:QUICK_POLICY_EXPORTS]
+    native_sgt_references = []
 
     for api_seg, filename, snap_key, rule_segs in policy_exports:
         log(f"Policies /{api_seg} …")
@@ -1426,6 +1443,9 @@ def collect(
         snap[snap_key] = [flatten_policy(p) for p in raw]
         snap["counts"][snap_key] = len(raw)
         log(f"  {len(raw)} policy container(s)")
+
+        if not quick and api_seg != "sslpolicies":
+            collect_policy_details(client, run, api_seg, raw, snap)
 
         if not rule_segs:
             continue
@@ -1437,7 +1457,8 @@ def collect(
         for pol in raw:
             pid = pol.get("id")
             pname = pol.get("name", pid)
-            if not pid:
+            if not _safe_id(pid):
+                snap["errors"].append(f"/policy/{api_seg}: invalid policy ID; rules not collected")
                 continue
             safe_pol = "".join(c if c.isalnum() or c in "-_" else "_" for c in str(pname))[:80]
             pol_rules: dict[str, list] = {}
@@ -1463,12 +1484,17 @@ def collect(
                         continue
                     snap.setdefault(snap_rules_key, [])
                     for r in rules:
-                        snap[snap_rules_key].append(flattener(pname, pid, r))
+                        row = flattener(pname, pid, r)
+                        row["rule_family"] = rules_seg
+                        snap[snap_rules_key].append(row)
 
             if pol_rules:
                 _safe_json_write(rules_dir / f"{safe_pol}__{pid}.json", pol_rules)
                 if api_seg == "accesspolicies" and "accessrules" in pol_rules:
                     harvested_access.append((str(pname), str(pid), pol_rules))
+                    for rule in pol_rules["accessrules"]:
+                        for field in ("sourceSecurityGroupTags", "destinationSecurityGroupTags"):
+                            native_sgt_references.extend(_iter_refs(rule.get(field)))
 
         for rules_seg in rule_segs or []:
             _, snap_rules_key = _rule_flatteners(rules_seg)
@@ -1490,6 +1516,7 @@ def collect(
 
     if not quick:
         collect_vpn(client, run, snap, log)
+        collect_sgt_details(client, run, native_sgt_references, snap)
     _save_evidence(client, run, snap)
     return snap
 
@@ -1517,7 +1544,11 @@ def audit_completeness(client, snap: dict, log: Callable[[str], None], domain_la
         total = entry.get("reported_total")
         captured = entry.get("items_captured", 0)
         state = entry.get("status")
-        if state == "complete":
+        if state == "not_collected":
+            status, note = "not_collected", entry.get("error", "Detail not collected")
+        elif entry.get("detail_status") == "partial":
+            status, note = "PARTIAL", entry.get("detail_error", "Native detail capture incomplete")
+        elif state == "complete":
             status = "complete" if total is not None else "captured"
             note = ("Successful empty endpoint" if entry.get("empty") else "All returned pages retained")
             if total is None:

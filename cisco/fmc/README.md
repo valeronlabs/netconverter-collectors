@@ -198,3 +198,62 @@ be assessed with their evidence; IKE object catalogs do not establish tunnel cap
 Older archives need recollection for missing topology, subinterface and EtherChannel
 records. New reads follow the [Cisco FMC 7.3 REST API reference](https://www.cisco.com/c/en/us/td/docs/security/firepower/730/api/REST/secure_firewall_management_center_rest_api_quick_start_guide_730/Objects_In_The_REST_API.html).
 No live FMC verification or VPN target-equivalence claim is made for this release.
+
+### Policy dependency capture (2.5.0)
+
+Full collection adds `objects-slamonitors.json`, `policies-snmpalerts.json`,
+`policies-flexconfig.json`, `policies-platformsettings.json` and
+`policies-decryption.json`. Native types and identifiers are retained. Each
+`policy-details/<api-family>/<id>.json` keeps `listed_policy`, validated `policy`,
+the individual GET `response`, native `children`, original `listed_children`, and
+`collection_evidence` separate. A mismatched response stays in `response` with an
+error receipt and an empty `policy`; it is not an eligible definition.
+
+Documented child reads include access-policy `securityintelligencepolicies`
+(with individual expansion), file `filerules`, Snort 3 `intrusionrules`, and platform
+`httpaccesssettings`, `netflowpolicies`, `snmpsettings`. Other platform sections,
+full intrusion engine/default behavior, and health modules are not collected by
+these child reads. A health policy GET retains only the body FMC returns.
+
+DNS raw files under `policy-rules/dnspolicies/` contain `allowdnsrules` and
+`blockdnsrules` arrays. Decryption raw files under `policy-rules/decryptionpolicies/`
+contain `decryptionpolicyrules`. Array order is native within each family; concatenation
+does not prove cross-family evaluation order. The legacy `/policy/sslpolicies` request
+is retained separately for compatibility: its failure does not erase a successful
+decryption capture, and no equivalence between these endpoint families is assumed.
+Both SGT catalogs remain attempted; a failed custom/ISE request never proves that
+the other catalog is empty. HTTP 422 alone does not identify its cause.
+
+Detail expansion is capped at 5,000 individual records per policy family; skipped
+records carry `not_collected` receipts. List pagination retains its existing bounds.
+Quick mode omits policy detail expansion. Failed, partial or identity-mismatched
+responses remain explicit; use `collection-evidence.json` and `completeness.csv`.
+Native capture is not a migration support claim: operational state, secrets, parent
+domain inheritance, unsupported sections and target equivalence still need their
+own evidence or manual review. Old captures need a new collection to supply these
+files; they cannot be repaired by assuming missing means empty.
+
+Paths were checked against Cisco's [FMC 7.4 REST object reference](https://www.cisco.com/c/en/us/td/docs/security/firepower/740/api/REST/secure_firewall_management_center_rest_api_quick_start_guide_740/Objects_In_The_REST_API.html),
+with the health GET clarified by Cisco's [FMC Ansible operation reference](https://developer.cisco.com/docs/fmc-ansible/gethealthpolicy/).
+Validation is synthetic; no live FMC version, including 7.6.7, has been tested for
+these additions.
+
+Device groups use the documented `/devicegroups/devicegrouprecords` path.
+`objects-sinetworkfeeds.json` separately captures native `SINetworkFeed` objects;
+it does not relabel the legacy `/object/networkfeeds` response or prove equivalence.
+Explicitly typed native access-rule SGT references also receive bounded GET-by-ID
+requests (at most 5,000 distinct custom/ISE paths per domain, no list query retries).
+`objects-sgt-details.json` contains only matching native definitions;
+`sgt-detail-responses.json` holds diagnostic envelopes and must not be indexed as
+definitions. The original catalog failure remains in evidence even when a referenced
+detail succeeds; detail success proves only that referenced object, not the full catalog.
+Unknown types, unsafe IDs, mismatched replies and exhausted budgets remain explicit.
+
+Cisco documents [SGT list offset, limit and expanded parameters](https://developer.cisco.com/docs/fmc-ansible/7.3/getallsecuritygrouptag/)
+and [custom SGT GET-by-ID](https://developer.cisco.com/docs/fmc-ansible/getsecuritygrouptag/)
+and [ISE SGT GET-by-ID](https://developer.cisco.com/docs/fmc-ansible/getisesecuritygrouptag/).
+The FMC 7.6 guide permits list limits up to 1,000; the collector does not infer that
+422 requires a smaller limit. Receipts retain HTTP status and safe collector error
+descriptions. Arbitrary vendor error bodies are not copied into receipts or logs;
+native diagnostic response files can contain sensitive configuration and need the
+same handling as the capture. No live verification of these corrections is claimed.

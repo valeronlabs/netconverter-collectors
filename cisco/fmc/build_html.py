@@ -15,7 +15,7 @@ License: MIT
 
 from __future__ import annotations
 
-__version__ = "2.4.0"
+__version__ = "2.5.0"
 
 import argparse
 import hashlib
@@ -385,7 +385,7 @@ POLICY_KINDS: list[dict[str, Any]] = [
         "policies_key": "dns_policies",
         "rules_key": "dns_rules",
         "rules_dir": "dnspolicies",
-        "rule_json_keys": ["dnsrules"],
+        "rule_json_keys": ["dnsrules", "allowdnsrules", "blockdnsrules"],
         "policies_html": "dns_policies.html",
         "rules_html": "dns_rules.html",
         "url_seg": "dns",
